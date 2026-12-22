@@ -25,21 +25,33 @@ def fetch(url, **params):
     return response.json()
 
 
-def locate(name):
+class LocationError(ValueError):
+    def __init__(self, field, message):
+        super().__init__(message)
+        self.field = field
+
+
+def locate(name, field):
+    if not name or name.lower() in {'india','usa','united states','canada','uk','united kingdom','australia'}:
+        raise LocationError(field, 'Enter a city or coordinates, such as Delhi or 28.61, 77.21.')
     try:
         lat, lon = map(float, name.split(','))
         if abs(lat) <= 90 and abs(lon) <= 180:
             return (lon, lat), name
     except ValueError:
         pass
+    else:
+        raise LocationError(field, 'Latitude must be within 90 degrees and longitude within 180.')
     city, _, region = name.partition(',')
     matches = fetch('https://geocoding-api.open-meteo.com/v1/search',
                     name=city.strip(), count=50).get('results', [])
     for m in matches:
+        if m.get('feature_code','').startswith('PCL'):
+            continue
         parts = [m['name'], m.get('admin1',''), m['country_code']]
-        if not region or region.strip().lower() in [s.lower() for s in parts[1:]]:
+        if not region or region.strip().lower() in [s.lower() for s in parts[1:] + [m.get("country","")]]:
             return (m['longitude'], m['latitude']), ', '.join(filter(bool, parts))
-    raise ValueError('City not found. Try a city, full state name or latitude, longitude.')
+    raise LocationError(field, 'City not found. Check spelling or add the country, for example Jaipur, India.')
 
 
 def alternatives(a, b):
@@ -58,6 +70,8 @@ def alternatives(a, b):
                          geometries='geojson', annotations='distance,duration', steps='false')
         except requests.HTTPError as e:
             if e.response.status_code == 400:
+                if not offset and e.response.json().get('code') in ('NoRoute','NoSegment'):
+                    raise ValueError('No driving route was found. Choose two cities connected by road, such as Delhi and Jaipur.') from e
                 continue
             raise
         for route in data['routes']:
@@ -67,7 +81,7 @@ def alternatives(a, b):
             found.append(route)
             if len(found) == 3:
                 return found
-    raise ValueError('Could not find three distinct road routes. Try farther apart stops.')
+    raise ValueError('Fewer than three different routes were found. Try cities farther apart on the same road network.')
 
 
 def forecast(keys, start, end):
@@ -114,10 +128,10 @@ def plan(d):
     else:
         if not time.time()-120 <= start <= time.time()+12*86400:
             raise ValueError('Choose a departure within the next 12 days.')
-        a, origin = locate(d['origin'].strip())
-        b, destination = locate(d['destination'].strip())
+        a, origin = locate(d['origin'].strip(), 'origin')
+        b, destination = locate(d['destination'].strip(), 'destination')
         if a == b:
-            raise ValueError('Choose different stops.')
+            raise LocationError('destination', 'Both locations resolve to the same place. Choose another city.')
         raw, labels = alternatives(a,b), [origin,destination]
     routes = [sample(r,step) for r in raw]
     points = [p for r in routes for p in r['points']]
@@ -143,8 +157,17 @@ def api(request):
         return JsonResponse({'error':'POST JSON required'},status=400)
     try:
         return JsonResponse(plan(json.loads(request.body)))
+    except LocationError as exc:
+        return JsonResponse({'field':exc.field, 'error':str(exc)},status=400)
     except requests.RequestException as exc:
-        return JsonResponse({'error':f'Provider unavailable ({exc.request.url.split("/")[2]}). Retry later.'},status=502)
+        url = getattr(exc.request, 'url', '') or ''
+        service = ('City search' if 'geocoding' in url else
+                   'Route search' if 'osrm' in url else 'Weather forecast')
+        if getattr(exc.response, 'status_code', None) == 429:
+            message = f'{service} has reached its request limit. Try again later.'
+        else:
+            message = f'{service} is temporarily unavailable. Try again in a minute.'
+        return JsonResponse({'error':message},status=502)
     except ValueError as exc:
         return JsonResponse({'error':str(exc)},status=400)
     except (KeyError,TypeError,IndexError,AttributeError,OverflowError):

@@ -16,12 +16,15 @@ const local=new Date(Date.now()+3600000)
 const initial=new Date(+local-local.getTimezoneOffset()*60000).toISOString().slice(0,16)
 
 function MapView({data,active,choose,hour,heat,focus}){
+ const [tileError,setTileError]=useState(false)
  const box=useRef(),map=useRef(),marks=useRef([])
  useEffect(()=>{
    const m=map.current=L.map(box.current,{preferCanvas:true,zoomControl:false})
    L.control.zoom({position:'topright'}).addTo(m)
-   L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-     {maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'}).addTo(m)
+   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+     {maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'})
+     .on('loading',()=>setTileError(false))
+     .on('tileerror',()=>setTileError(true)).addTo(m)
    m.createPane('thermal').style.cssText='z-index:350;pointer-events:none'
    const observer=new ResizeObserver(()=>m.invalidateSize())
    observer.observe(box.current)
@@ -77,7 +80,8 @@ function MapView({data,active,choose,hour,heat,focus}){
    draw();m.on('moveend resize',draw)
    return ()=>{m.off('moveend resize',draw);canvas.remove()}
  },[data,hour,heat])
- return <div ref={box} className="map"/>
+ return <><div ref={box} className="map"/>
+ {tileError&&<div className="tile-warning" role="status">Some map tiles are unavailable. Check your connection or use the checkpoint list.</div>}</>
 }
 
 function recommendation(data){
@@ -96,21 +100,67 @@ function recommendation(data){
 }
 
 const pageSize=5
+function validate(input,demo){
+ const {origin,destination,load,depart}=input
+ if(!demo){
+   for(const field of ['origin','destination']){
+     const value=input[field].trim()
+     if(!value) return [field,'Enter a city or latitude and longitude.']
+     if(/^(india|united states( of america)?|usa|canada|australia|united kingdom|uk)$/i.test(value))
+       return [field,'Enter a city instead of a country. For example, try Delhi to Jaipur or Chicago to Indianapolis.']
+     const coords=value.split(',').map(s=>s.trim())
+     if(coords.length===2 && coords.every(s=>s && Number.isFinite(Number(s))) &&
+       (Math.abs(coords[0])>90 || Math.abs(coords[1])>180))
+       return [field,'Use latitude from −90 to 90 and longitude from −180 to 180.']
+   }
+   if(origin.trim().toLowerCase()===destination.trim().toLowerCase())
+     return ['destination','Choose a destination different from your origin.']
+ }
+ const ahead=Date.parse(depart)-Date.now()
+ if(!Number.isFinite(ahead)) return ['depart','Choose a departure date and time.']
+ if(!demo && (ahead < -60000 || ahead > 12*86400000))
+   return ['depart','Choose a departure between now and 12 days from today, in your device’s time zone.']
+ if(!load || !Number.isInteger(+load) || +load<0 || +load>1000000)
+   return ['load','Enter a whole number from 0 to 1,000,000 lb.']
+}
+
 function App(){
  const [data,setData]=useState(),[active,setActive]=useState(0),[hour,slide]=useState(0)
  const [heat,toggle]=useState(true),[busy,wait]=useState(false),[error,warn]=useState('')
  const [focus,point]=useState(),form=useRef()
+ function showError(field,message){
+   warn({field,message})
+   setData(null)
+   if(field) form.current.elements.namedItem(field)?.focus()
+ }
+ function fieldProps(name){
+   return {name,disabled:busy,'aria-invalid':error?.field===name,
+     'aria-describedby':error?.field===name?'trip-error':undefined}
+ }
  async function run(demo){
+   const fields=form.current.elements
+   if(demo){
+     fields.namedItem('origin').value='Chicago'
+     fields.namedItem('destination').value='Indianapolis'
+   }
    const input=Object.fromEntries(new FormData(form.current))
-   wait(true);warn('')
+   const invalid=validate(input,demo)
+   if(invalid) return showError(...invalid)
+   wait(true);warn(null);setData(null)
    try{
      const res=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},
+       signal:AbortSignal.timeout(60000),
        body:JSON.stringify({...input,start:+new Date(input.depart)/1000,demo})})
-     const d=await res.json()
-     if(!res.ok)throw Error(d.error)
+     const d=await res.json().catch(()=>null)
+     if(!res.ok || !d?.routes){
+       showError(d?.field,d?.error || 'The trip planner is temporarily unavailable. Try again in a minute.')
+       return
+     }
      setData(d);choose(d.best??0);slide(0);point(null)
-   }catch(e){warn(e.message);setData(null)}
-   finally{wait(false)}
+   }catch(e){
+     showError(null,e.name==='TimeoutError'?'The trip took too long to calculate. Retry or choose a shorter trip.':
+       'Could not reach the trip planner. Check your connection and try again.')
+   }finally{wait(false)}
  }
  useEffect(()=>{run(true)},[])
  const [page,setPage]=useState(0)
@@ -126,15 +176,18 @@ function App(){
  <header><strong><i>➤</i> Spotter</strong><span>Weather routing</span><button disabled={busy} onClick={()=>run(true)}>Try sample</button></header>
  <main>
  <h1>Plan your trip</h1>
- <form ref={form} onSubmit={e=>{e.preventDefault();run(false)}}>
- <label>Origin<input name="origin" required defaultValue="Chicago"/></label>
- <label>Destination<input name="destination" required defaultValue="Indianapolis"/></label>
- <label>Departure · device time<input name="depart" type="datetime-local" required defaultValue={initial}/></label>
- <label>Load (lb)<input name="load" type="number" min="0" required defaultValue="32000"/></label>
- <label>Check every<select name="step" defaultValue="25">{[10,25,50].map(n=><option key={n} value={n}>{n} miles</option>)}</select></label>
+ <form noValidate onInput={()=>warn(null)} ref={form} onSubmit={e=>{e.preventDefault();run(false)}}>
+ <label>Origin<input {...fieldProps('origin')} required defaultValue="Chicago"/></label>
+ <label>Destination<input {...fieldProps('destination')} required defaultValue="Indianapolis"/></label>
+ <label>Departure · device time<input {...fieldProps('depart')} type="datetime-local" required defaultValue={initial}/></label>
+ <label>Load (lb)<input {...fieldProps('load')} type="number" min="0" required defaultValue="32000"/></label>
+ <label>Check every<select {...fieldProps('step')} defaultValue="25">{[10,25,50].map(n=><option key={n} value={n}>{n} miles</option>)}</select></label>
  <button disabled={busy} className="primary">{busy?'Checking…':'Compare routes'}</button>
  </form>
- {error&&<p role="alert">{error}</p>}
+ {busy&&<p role="status">Finding routes and checking the weather…</p>}
+ {error&&<div id="trip-error" role="alert"><strong>{{origin:'Origin',destination:'Destination',depart:'Departure',load:'Load'}[error.field] || 'Trip unavailable'}</strong>
+ <span>{error.message}</span>
+ {!error.field&&<button onClick={()=>run(false)}>Retry</button>}</div>}
  {data&&<section aria-busy={busy}>
  <aside>
  <div className="eyebrow">{data.demo?'Sample · simulated weather':'Live forecast · Open-Meteo'}</div>

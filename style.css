@@ -82,3 +82,10 @@ nav button:disabled{color:#526275}
  td:nth-child(6):before{content:"Snow "}
  td:nth-child(n+5):after{content:" in/h"}
 }
+
+[aria-invalid=true]{border-color:#be3343;background:#fff7f6;outline-color:#be3343}
+#trip-error{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-radius:10px;margin-top:12px;font-size:14px}
+#trip-error span{flex:1 1 240px}
+#trip-error button{padding:6px 14px;border-color:#e7adad}
+.tile-warning{position:absolute;z-index:999;top:26%;left:5%;max-width:90%;padding:8px 12px;background:#fff4d6;color:#6c4100;border-radius:8px;font-size:12px}
+.leaflet-tile-pane{filter:saturate(.45)}

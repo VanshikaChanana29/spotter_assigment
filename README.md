@@ -30,5 +30,5 @@ Planning prototype. Public OSRM driving data does not verify truck restrictions,
 
 Deploy the included Dockerfile on a container host with port 8000 and HTTPS. Set SECRET_KEY to a private random value. Rebuild public assets before committing UI changes.
 
-Data and attribution · [OSRM](https://project-osrm.org/) · [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [Open-Meteo forecast](https://open-meteo.com/en/docs) and [geocoding](https://open-meteo.com/en/docs/geocoding-api) · [CARTO](https://carto.com/attributions)
+Data and attribution · [OSRM](https://project-osrm.org/) · [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [Open-Meteo forecast](https://open-meteo.com/en/docs) and [geocoding](https://open-meteo.com/en/docs/geocoding-api) · [Map tile policy](https://operations.osmfoundation.org/policies/tiles/)
 
