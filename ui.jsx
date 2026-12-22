@@ -182,7 +182,7 @@ function App(){
  <label>Departure · device time<input {...fieldProps('depart')} type="datetime-local" required defaultValue={initial}/></label>
  <label>Load (lb)<input {...fieldProps('load')} type="number" min="0" required defaultValue="32000"/></label>
  <label>Check every<select {...fieldProps('step')} defaultValue="25">{[10,25,50].map(n=><option key={n} value={n}>{n} miles</option>)}</select></label>
- <button disabled={busy} className="primary">{busy?'Checking…':'Compare routes'}</button>
+ <button disabled={busy} className="primary">{busy?<><span className="spinner" aria-hidden="true"/>Checking…</>:'Compare routes'}</button>
  </form>
  {busy&&<p role="status">Finding routes and checking the weather…</p>}
  {error&&<div id="trip-error" role="alert"><strong>{{origin:'Origin',destination:'Destination',depart:'Departure',load:'Load'}[error.field] || 'Trip unavailable'}</strong>

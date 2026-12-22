@@ -40,11 +40,21 @@ async function check() {
       await submit.click()
       await page.getByText(/different from your origin/).waitFor()
       await origin.fill('Chicago')
-      await page.route('**/api/plan',route=>route.fulfill({status:502,body:'Bad gateway'}),{times:1})
+      let release
+      const pending=new Promise(resolve=>{release=resolve})
+      await page.route('**/api/plan',async route=>{
+        await pending
+        await route.fulfill({status:502,body:'Bad gateway'})
+      },{times:1})
       await submit.click()
+      await page.locator('.spinner').waitFor()
+      assert.ok(await submit.isDisabled())
+      release()
       await page.getByRole('button',{name:'Retry'}).waitFor()
+      assert.equal(await page.locator('.spinner').count(),0)
       await page.getByText('Try sample').click()
       await next.waitFor()
+      assert.equal(await page.locator('.spinner').count(),0)
       await page.waitForSelector('img.leaflet-tile-loaded[src*="tile.openstreetmap.org"]')
       assert.deepEqual(errors,[])
       console.log(width,'passed')

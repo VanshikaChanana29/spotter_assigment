@@ -89,3 +89,9 @@ nav button:disabled{color:#526275}
 #trip-error button{padding:6px 14px;border-color:#e7adad}
 .tile-warning{position:absolute;z-index:999;top:26%;left:5%;max-width:90%;padding:8px 12px;background:#fff4d6;color:#6c4100;border-radius:8px;font-size:12px}
 .leaflet-tile-pane{filter:saturate(.45)}
+
+.primary{display:flex;align-items:center;justify-content:center;gap:9px;min-width:158px}
+.primary:disabled{opacity:1;background:#2456aa}
+.spinner{width:16px;height:16px;border:2px solid #ffffff66;border-top-color:white;border-radius:50%;animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
