@@ -12,7 +12,7 @@ button:hover{filter:brightness(.95)}
 button:disabled,[aria-busy=true]{opacity:.55;pointer-events:none}
 header button{margin-left:auto;background:#243b55;border-color:#4a5c72;font-size:13px}
 main{width:94%;max-width:1550px;margin:auto}
-form,section,details{margin-top:20px;background:white;border:1px solid #dce3ed;border-radius:16px;overflow:hidden}
+form,section,.checkpoints{margin-top:20px;background:white;border:1px solid #dce3ed;border-radius:16px;overflow:hidden}
 form{padding:18px;align-items:end;display:grid;grid-template-columns:1fr 1fr 1.4fr .68fr .7fr auto}
 label{font-weight:600;font-size:13px;min-width:0}
 form input,select,.primary{display:block;width:100%;margin-top:7px;height:43px;font-size:14px;font-weight:450}
@@ -29,8 +29,7 @@ p{margin:14px 0 4px}
 .card div:first-child{font-size:15px;margin-bottom:8px}
 em{background:var(--ink);width:24px;height:24px;margin-right:4px}
 .card strong{font-size:11px;background:#d9f5eb;color:#05694d;padding:4px;border-radius:5px}
-.card .bar{height:6px;gap:0;border-radius:5px;overflow:hidden;margin:10px 0}
-.bar span{height:100%}
+
 article{flex:1;position:relative;isolation:isolate;min-height:520px;background:#dee8ed}
 .map{position:absolute;inset:0}
 .flag{background:#132840;color:white;border-radius:6px;text-align:center;font:bold 12px/21px system-ui}
@@ -40,8 +39,7 @@ u{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px
 .slider{bottom:26px;width:min(92%,560px)}
 .slider input[type=range]{width:100%;padding:0;accent-color:#205cce}
 .slider input{vertical-align:middle}
-details{padding:20px;overflow:auto}
-summary{font-weight:700;font-size:17px}
+
 table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap;margin-top:14px}
 td,th{border-top:1px solid #e3e8ee;padding:9px}
 td button{padding:4px;color:#205cce;border:none}
@@ -49,3 +47,38 @@ td button{padding:4px;color:#205cce;border:none}
 main>p{margin-bottom:30px}
 @media(max-width:1080px){form{grid-template-columns:repeat(3,1fr)}.legend{top:85px;gap:7px;padding:8px}aside{width:340px;padding:15px}}
 @media(max-width:800px){section{flex-direction:column}aside{width:100%}article{min-height:550px}form{grid-template-columns:repeat(2,1fr);padding:12px;gap:9px}form label:nth-child(3),.primary{grid-column:span 2}header span{display:none}.legend{font-size:10px;gap:5px}.slider div,.slider label{font-size:11px}.slider{padding:9px}.card div:first-child{font-size:14px}.card{padding:10px}header strong{font-size:20px}}
+h1{font-size:23px;margin:22px 0 12px;letter-spacing:-.6px}
+form{margin-top:0}
+.card{padding:12px 14px;margin-top:10px}
+.card em{width:16px;height:5px;vertical-align:middle}
+.card .risk{margin:8px 0 0;color:#35465a}
+.reason{font-size:14px;color:#203b59;margin:10px 0}
+.why{margin-top:16px;font-size:13px;color:#254d86}
+.why p{margin:7px 0}
+.checkpoints{padding:20px}
+.checkpoints h2{margin-top:0}
+.scroll{overflow-x:auto}
+nav{display:flex;align-items:center;gap:14px;font-size:13px;padding-top:14px;border-top:1px solid #e3e8ee}
+nav small{margin-right:auto}
+nav button{color:#205cce;font-weight:600;padding:8px 14px}
+nav button:disabled{color:#526275}
+@media(max-width:600px){
+ .checkpoints{padding:14px}
+ nav{flex-wrap:wrap;justify-content:space-between;gap:8px}
+ nav small{width:100%}
+ .legend{max-width:96%;flex-wrap:wrap;justify-content:center}
+ .slider div{flex-wrap:wrap}
+ .slider div:last-child small{font-size:10px}
+ table,tbody{display:block}
+ thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ tr{display:grid;grid-template-columns:auto 1fr auto;border-top:1px solid #e3e8ee;padding:10px 0;align-items:center;text-align:center}
+ td{padding:3px 0;font-size:12px;border:0}
+ td:nth-child(3n+1){text-align:left}
+ td:nth-child(3n){text-align:right}
+ td:nth-child(n+4){color:#56697f;font-size:11px}
+ td:nth-child(4):before{content:"Wind "}
+ td:nth-child(4):after{content:" mph"}
+ td:nth-child(5):before{content:"Rain "}
+ td:nth-child(6):before{content:"Snow "}
+ td:nth-child(n+5):after{content:" in/h"}
+}

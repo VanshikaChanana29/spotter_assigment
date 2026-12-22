@@ -80,8 +80,24 @@ function MapView({data,active,choose,hour,heat,focus}){
  return <div ref={box} className="map"/>
 }
 
+function recommendation(data){
+ const best=data.routes[data.best]
+ if(!best) return 'All routes have No Travel miles. Try another departure.'
+ const other=data.routes.filter(r=>r!==best && !r.counts[4])
+ const name='Route '+letter(data.best)
+ if(!other.length) return name+' is the only route without No Travel miles.'
+ const byRisk=(a,b)=>a.counts[3]-b.counts[3] || a.counts[2]-b.counts[2] || a.avg-b.avg || a.sec-b.sec
+ const next=other.sort(byRisk)[0]
+ const reason=best.counts[3]<next.counts[3]?'fewer severe miles':
+   best.counts[2]<next.counts[2]?'fewer high-risk miles':
+   best.avg<next.avg?'lower average risk':
+   best.sec<next.sec?'a shorter drive at the same risk':'the same risk and drive time'
+ return name+' has '+reason+' compared with Route '+letter(data.routes.indexOf(next))+'.'
+}
+
+const pageSize=5
 function App(){
- const [data,setData]=useState(),[active,choose]=useState(0),[hour,slide]=useState(0)
+ const [data,setData]=useState(),[active,setActive]=useState(0),[hour,slide]=useState(0)
  const [heat,toggle]=useState(true),[busy,wait]=useState(false),[error,warn]=useState('')
  const [focus,point]=useState(),form=useRef()
  async function run(demo){
@@ -97,17 +113,26 @@ function App(){
    finally{wait(false)}
  }
  useEffect(()=>{run(true)},[])
+ const [page,setPage]=useState(0)
+ function choose(i){
+   setActive(i)
+   setPage(0)
+   point(null)
+ }
  const r=data?.routes[active]
+ const offset=page*pageSize
+ const pages=r?Math.ceil(r.points.length/pageSize):0
  return <>
- <header><strong><i>➤</i> Spotter</strong><span>Weather routing</span><button disabled={busy} onClick={()=>run(true)}>Load sample trip</button></header>
+ <header><strong><i>➤</i> Spotter</strong><span>Weather routing</span><button disabled={busy} onClick={()=>run(true)}>Try sample</button></header>
  <main>
+ <h1>Plan your trip</h1>
  <form ref={form} onSubmit={e=>{e.preventDefault();run(false)}}>
  <label>Origin<input name="origin" required defaultValue="Chicago"/></label>
  <label>Destination<input name="destination" required defaultValue="Indianapolis"/></label>
  <label>Departure · device time<input name="depart" type="datetime-local" required defaultValue={initial}/></label>
  <label>Load (lb)<input name="load" type="number" min="0" required defaultValue="32000"/></label>
- <label>Checkpoints<select name="step" defaultValue="25">{[10,25,50].map(n=><option key={n} value={n}>{n} miles</option>)}</select></label>
- <button disabled={busy} className="primary">{busy?'Checking…':'Plan live trip →'}</button>
+ <label>Check every<select name="step" defaultValue="25">{[10,25,50].map(n=><option key={n} value={n}>{n} miles</option>)}</select></label>
+ <button disabled={busy} className="primary">{busy?'Checking…':'Compare routes'}</button>
  </form>
  {error&&<p role="alert">{error}</p>}
  {data&&<section aria-busy={busy}>
@@ -116,29 +141,40 @@ function App(){
  <h2>{data.labels.map(s=>s.split(',')[0]).join(' → ')}</h2>
  <small>{time(data.start)} · {data.load.toLocaleString()} lb · every {data.step} mi</small>
  {!data.demo&&<p>{data.labels.join(' → ')}</p>}
- {data.best===null&&<p role="alert">No Travel on every route. Change departure.</p>}
+ <p className="reason" role={data.best===null?"alert":"status"}>{recommendation(data)}</p>
  {data.routes.map((a,i)=>{
  const worst=a.counts.findLastIndex(Boolean)
- return <button key={i} className={'card '+(active===i?'selected':'')} onClick={()=>choose(i)} style={{'--ink':inks[i]}}>
- <div><b><em>{letter(i)}</em> Route {letter(i)}</b>{i===data.best&&<strong>✓ Recommended</strong>}<b>{duration(a.sec)}</b></div>
+ return <button key={i} aria-pressed={active===i} className={'card '+(active===i?'selected':'')} onClick={()=>choose(i)} style={{'--ink':inks[i]}}>
+ <div><b><em/> Route {letter(i)}</b>{i===data.best&&<strong>Best option</strong>}<b>{duration(a.sec)}</b></div>
  <div><span>{mi(a.miles)} mi</span>ETA {eta(data,a)}</div>
- <div className="bar">{a.counts.map((n,j)=><span key={j} style={{width:n/a.miles*100+'%',background:colors[j]}}/>)}</div>
- <div><b style={{color:colors[worst]}}>{levels[worst]}</b> Avg {a.avg.toFixed(2)}/4</div>
- <small>{mi(a.counts[3])} severe mi · {mi(a.counts[2])} high mi · {mi(a.counts[4])} blocked mi</small>
+ <div className="risk"><span><u style={{background:colors[worst]}}/>{levels[worst]}</span>
+ {a.counts[4]>0&&<span>{mi(a.counts[4])} mi blocked</span>}</div>
  </button>})}
- <p>Routes with No Travel are excluded. We compare severe miles, high miles, average risk, then drive time.</p>
+ <details className="why"><summary>How routes are ranked</summary>
+ <p>We exclude routes with No Travel miles. We then compare severe miles, high-risk miles, average risk and drive time, in that order.</p>
+ {data.routes.map((a,i)=><p key={i}><b>{letter(i)}</b> · {mi(a.counts[3])} severe mi · {mi(a.counts[2])} high mi · {a.avg.toFixed(2)}/4 avg</p>)}
+ </details>
  </aside>
  <article>
  <MapView {...{data,active,choose,hour,heat,focus}}/>
  <div className="legend">{levels.map((l,i)=><span key={l}><u style={{background:colors[i]}}/>{l}</span>)}</div>
- <div className="slider"><div><label><input type="checkbox" checked={heat} onChange={e=>toggle(e.target.checked)}/> Corridor forecast</label><b>+{hour}h · {time(data.start+hour*3600)}</b></div>
+ <div className="slider"><div><label><input type="checkbox" checked={heat} onChange={e=>toggle(e.target.checked)}/> Weather map</label><b>+{hour}h · {time(data.start+hour*3600)}</b></div>
  <input aria-label="Forecast hours after departure" type="range" min="0" max="48" value={hour} disabled={!heat} onChange={e=>slide(+e.target.value)}/>
- <div><small>Departure</small><small>Dots show risk at ETA</small><small>48h</small></div></div>
+ <div><small>Departure</small><small>Dots show risk on arrival</small><small>48h</small></div></div>
  </article>
  </section>}
- {data&&<details open><summary>Route {letter(active)} · {r.points.length} checkpoints</summary>
- <table><thead><tr>{['Mile','ETA · device time','Risk','Wind (mph)','Rain (in/h)','Snow (in/h)'].map(x=><th key={x}>{x}</th>)}</tr></thead>
- <tbody>{r.points.map((p,j)=><tr key={j}><td><button onClick={()=>{point({j});document.querySelector('article').scrollIntoView({block:'center'})}}>{mi(p.mi)} ↗</button></td><td>{eta(data,p)}</td><td><u style={{background:colors[p.level]}}/>{levels[p.level]}</td>{p.weather.map((x,k)=><td key={k}>{x.toFixed(k?3:1)}</td>)}</tr>)}</tbody></table></details>}
+ {data&&<div className="checkpoints">
+ <h2>Route {letter(active)} checkpoints</h2>
+ <small>Choose a mile to see it on the map. Times use your device’s time zone.</small>
+ <div className="scroll">
+ <table><thead><tr>{['Mile','Arrival','Risk','Wind (mph)','Rain (in/h)','Snow (in/h)'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+ <tbody>{r.points.slice(offset,offset+pageSize).map((p,j)=><tr key={offset+j}><td><button onClick={()=>{point({j:offset+j});document.querySelector('article').scrollIntoView({block:'center'})}}>{mi(p.mi)} ↗</button></td><td>{eta(data,p)}</td><td><u style={{background:colors[p.level]}}/>{levels[p.level]}</td>{p.weather.map((x,k)=><td key={k}>{x.toFixed(k?3:1)}</td>)}</tr>)}</tbody></table></div>
+ <nav aria-label="Checkpoint pages">
+ <small aria-live="polite">{offset+1}–{Math.min(offset+pageSize,r.points.length)} of {r.points.length} checkpoints</small>
+ <button disabled={!page} onClick={()=>setPage(page-1)}>Previous</button>
+ <span>Page {page+1} of {pages}</span>
+ <button disabled={page+1>=pages} onClick={()=>setPage(page+1)}>Next</button>
+ </nav></div>}
  <p>Planning estimate only. OSRM driving routes omit truck restrictions, stops and live traffic. Verify clearances, road closures and official weather alerts before departure. Weather by Open-Meteo. Routing © OpenStreetMap contributors.</p>
  </main></>
 }
