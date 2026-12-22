@@ -1,6 +1,6 @@
-﻿# Spotter · Weather-aware routing
+# Spotter · Weather-aware routing
 
-React, Leaflet and Django. The opening Chicago–Indianapolis example uses saved OSRM routes and synthetic weather. **Plan live trip** uses the entered cities or decimal latitude, longitude. Use full state names for disambiguation. Check the resolved locations. Times use the browser's timezone.
+React, Leaflet and Django. The opening Chicago–Indianapolis example uses saved OSRM routes and synthetic weather. **Compare routes** uses the entered cities or decimal latitude, longitude. Use full state names for disambiguation. Check the resolved locations. Times use the browser's timezone.
 
 ## Run on Windows
 
